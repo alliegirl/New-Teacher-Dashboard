@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Classroom Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      /* Theme */
+      --bg: #dfe6ff;              /* light periwinkle blue */
+      --bubble-bg: #F8F7F0;       /* beige cream */
+      --border: #b7d7ff;          /* lighter sky blue */
+      --border-strong: #9fc9ff;   /* slightly darker for depth */
+      --text: #24324a;            /* slate-ish for contrast */
+      --accent: #c0392b;          /* scarlet for small accents if needed */
+      --radius: 22px;
+      --shadow: 0 6px 18px rgba(20,35,70,0.12), 0 1px 0 rgba(255,255,255,0.9) inset;
+      --glass: rgba(255,255,255,0.6);
+    }
+
+    html, body{
+      height:100%;
+      margin:0;
+      background: var(--bg);
+      font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+      color: var(--text);
+    }
+
+    /* Watermark accents */
+    .accent{
+      position: fixed;
+      z-index: 0;
+      opacity: var(--accent-opacity, 0.07);
+      pointer-events: none;
+      user-select: none;
+      filter: saturate(0.9) contrast(1.05);
+    }
+    .accent img{ width: 100%; height: auto; display:block; }
+
+    .container{
+      position: relative;
+      z-index: 1;
+      padding: 18px clamp(12px, 2vw, 24px) 28px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    header{
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom: 12px;
+    }
+    .title{
+      font-family: 'Cutive Mono', monospace;
+      font-size: clamp(22px, 2.6vw, 34px);
+      letter-spacing: 0.5px;
+      font-weight: 700;
+      color: var(--text);
+      text-shadow: 0 2px 0 rgba(255,255,255,0.35);
+    }
+    .controls-row{ display:flex; gap:10px; flex-wrap:wrap; }
+    .btn{
+      background: linear-gradient(180deg, var(--bubble-bg), #fff);
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight:600; cursor:pointer;
+    }
+
+    /* Grid */
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr; /* top row */
+      grid-auto-rows: 300px;
+      gap: clamp(10px, 1.2vw, 18px);
+    }
+    .bubble{
+      background: var(--bubble-bg);
+      border: 3px solid var(--border);
+      box-shadow: var(--shadow), 0 0 0 2px var(--border-strong) inset;
+      border-radius: var(--radius);
+      position: relative;
+      padding: 14px;
+      overflow: hidden;
+      display:flex; flex-direction:column;
+    }
+    .bubble h2{
+      font-family: 'Cutive Mono', monospace;
+      font-size: clamp(16px, 1.4vw, 20px);
+      margin: 0 0 10px;
+    }
+
+    /* First-row specific heights for SmartBoard readability */
+    .small { min-height: 260px; }
+
+    /* Second row (2 wide) */
+    .wide{ grid-column: span 2; min-height: 460px; }
+
+    /* Clock bubble: must be a perfect circle */
+    .circle{
+      border-radius: 50% !important;
+      aspect-ratio: 1 / 1;
+      display:flex; align-items:center; justify-content:center;
+      text-align:center;
+      padding: 18px;
+    }
+    .clock-wrap{
+      display:flex; flex-direction:column; gap:6px; align-items:center; justify-content:center;
+    }
+    .clock-time{ font-size: clamp(30px, 4.6vw, 64px); font-weight:700; line-height:1; }
+    .clock-date{ font-size: clamp(14px, 1.5vw, 22px); opacity:0.9; }
+
+    /* Timer */
+    .timer-display{ font-size: clamp(28px, 3vw, 44px); font-weight:700; }
+    .timer-controls{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .timer-inputs{ display:flex; gap:8px; flex-wrap:wrap; margin: 6px 0; }
+    .input, textarea, select{
+      border:2px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      background:#fff;
+      font-size: 14px;
+    }
+
+    /* Name Picker */
+    .picker-area{ display:grid; grid-template-columns: 1.1fr 1fr; gap:10px; flex:1; min-height:0; }
+    .panel{ background:#fff; border:2px solid var(--border); border-radius: 12px; padding: 10px; display:flex; flex-direction:column; min-height:0; }
+    .panel h3{ margin: 0 0 6px; font-size: 14px; font-weight:700; font-family: 'Cutive Mono', monospace; }
+    .list{ flex:1; overflow:auto; border:1px dashed var(--border); border-radius:8px; padding:6px; background:#fcfcfa; }
+    .list div{ padding:4px 6px; border-bottom:1px solid #eee; }
+    .list div:last-child{ border-bottom:0; }
+    .result{ font-size: clamp(22px, 2.2vw, 30px); font-weight:700; margin-top:6px; }
+
+    /* Schedule */
+    .schedule-top{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .schedule-editors{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px; }
+    table{ width:100%; border-collapse: collapse; background:#fff; }
+    th, td{ border:1px solid #e6eefb; padding:6px; font-size:14px; }
+    th{ background:#f2f6ff; text-align:left; }
+    .flex-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+    /* Video */
+    .video-wrap{ position:relative; width:100%; aspect-ratio:16/9; background:#000; border-radius: 14px; overflow:hidden; border: 2px solid var(--border); }
+    iframe{ width:100%; height:100%; border:0; }
+
+    /* Settings / Accent images */
+    details.settings { margin-top: 10px; }
+    summary{ cursor:pointer; font-weight:600; font-family: 'Cutive Mono', monospace; }
+    .accent-grid{ display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; margin-top:8px; }
+    .accent-slot{ border:2px dashed var(--border); border-radius:12px; padding:8px; background:#fff; }
+    .accent-pos{ display:flex; gap:6px; align-items:center; }
+
+    /* Responsive */
+    @media (max-width: 1100px){
+      .grid{ grid-template-columns: 1fr 1fr; grid-auto-rows: 260px; }
+      .wide{ grid-column: span 2; }
+    }
+    @media (max-width: 720px){
+      .grid{ grid-template-columns: 1fr; grid-auto-rows: auto; }
+      .circle{ aspect-ratio:auto; border-radius: var(--radius) !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Accent images (programmatically positioned) -->
+  <div id="accent-container"></div>
+
+  <div class="container">
+    <header>
+      <div class="title">Smartboard Classroom Dashboard</div>
+      <div class="controls-row">
+        <button class="btn" id="toggleFull">Toggle Fullscreen</button>
+        <button class="btn" id="bigText">Big Text Mode</button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <!-- CLOCK (Circle) -->
+      <div class="bubble small circle" aria-label="Clock">
+        <div class="clock-wrap">
+          <div class="clock-time" id="clockTime">--:--:--</div>
+          <div class="clock-date" id="clockDate">Loading date…</div>
+        </div>
+      </div>
+
+      <!-- TIMER -->
+      <div class="bubble small" aria-label="Timer">
+        <h2>Timer</h2>
+        <div class="timer-display" id="timerDisplay">00:00</div>
+        <div class="timer-inputs">
+          <label>Minutes <input class="input" type="number" id="minInput" min="0" value="5"></label>
+          <label>Seconds <input class="input" type="number" id="secInput" min="0" max="59" value="0"></label>
+          <select id="timerMode" class="input" title="Mode">
+            <option value="down">Countdown</option>
+            <option value="up">Stopwatch</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:6px;">Sound <input type="checkbox" id="beepToggle" checked></label>
+        </div>
+        <div class="timer-controls">
+          <button class="btn" id="startTimer">Start</button>
+          <button class="btn" id="pauseTimer">Pause</button>
+          <button class="btn" id="resetTimer">Reset</button>
+        </div>
+        <audio id="beep" preload="auto">
+          <source src="https://upload.wikimedia.org/wikipedia/commons/0/04/Beep-09.ogg" type="audio/ogg">
+        </audio>
+      </div>
+
+      <!-- NAME PICKER -->
+      <div class="bubble small" aria-label="Name Picker">
+        <h2>Name Picker</h2>
+        <div class="flex-row" style="margin-bottom:8px;">
+          <input id="classLabel" class="input" placeholder="Class name (optional)" style="min-width:160px;">
+          <input id="fileInput" class="input" type="file" accept=".txt,.csv"/>
+          <button class="btn" id="saveNames">Save</button>
+          <button class="btn" id="resetRound">Reset Round</button>
+          <button class="btn" id="clearAll">Clear All</button>
+        </div>
+        <div class="picker-area">
+          <div class="panel">
+            <h3>Student List (paste one per line)</h3>
+            <textarea id="nameText" rows="7" placeholder="e.g. Alex\nBrianna\nCarlos\n…" style="flex:1; resize:vertical;"></textarea>
+            <div class="flex-row" style="margin-top:8px;">
+              <button class="btn" data-pick="1">Pick 1</button>
+              <button class="btn" data-pick="2">Pick 2</button>
+              <button class="btn" data-pick="3">Pick 3</button>
+              <button class="btn" id="undoPick">Undo</button>
+            </div>
+            <div class="result" id="pickResult">—</div>
+          </div>
+          <div class="panel">
+            <h3>Status</h3>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; min-height:0;">
+              <div>
+                <strong>Remaining</strong>
+                <div class="list" id="remainingList"></div>
+              </div>
+              <div>
+                <strong>Called</strong>
+                <div class="list" id="calledList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCHEDULE (wide) -->
+      <div class="bubble wide" aria-label="Daily Schedule">
+        <h2>Daily Schedule</h2>
+        <div class="schedule-top">
+          <label class="flex-row">Day
+            <select id="daySelect" class="input">
+              <option>Monday</option>
+              <option>Tuesday</option>
+              <option>Wednesday</option>
+              <option>Thursday</option>
+              <option>Friday</option>
+            </select>
+          </label>
+          <button class="btn" id="addRow">Add Row</button>
+          <button class="btn" id="saveSchedule">Save Day</button>
+          <button class="btn" id="loadToday">Jump to Today</button>
+          <label class="flex-row">Font Size
+            <input id="schedSize" class="input" type="range" min="14" max="30" value="18"/>
+          </label>
+        </div>
+        <div class="schedule-editors">
+          <div>
+            <table id="scheduleTable">
+              <thead>
+                <tr><th style="width:140px;">Time</th><th>Activity</th><th style="width:90px;">Delete</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div>
+            <div class="panel" style="height:100%;">
+              <h3>Preview</h3>
+              <div id="schedulePreview" style="font-size:18px; line-height:1.3; overflow:auto; flex:1;">
+                <em>No items yet. Add rows on the left.</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIDEO -->
+      <div class="bubble" aria-label="YouTube Embed">
+        <h2>Video</h2>
+        <div class="flex-row" style="margin-bottom:8px;">
+          <input id="ytUrl" class="input" placeholder="Paste YouTube URL" style="flex:1; min-width:220px;" />
+          <button class="btn" id="loadVideo">Load</button>
+        </div>
+        <div class="video-wrap"><iframe id="ytFrame" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+        <details class="settings">
+          <summary>Accent Images & Settings</summary>
+          <div style="margin-top:6px;">
+            <label>Global Accent Opacity <input id="accentOpacity" class="input" type="range" min="0" max="0.3" step="0.01" value="0.07"></label>
+          </div>
+          <div class="accent-grid" id="accentGrid"></div>
+          <button class="btn" id="addAccent">Add Accent Slot</button>
+          <button class="btn" id="saveAccents">Save Accents</button>
+        </details>
+      </div>
+
+    </section>
+  </div>
+
+  <script>
+    /******************** UTIL ********************/
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+    const storage = {
+      read(key, fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback; }catch{ return fallback; } },
+      write(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+    };
+
+    const todayName = () => new Intl.DateTimeFormat(undefined, { weekday:'long' }).format(new Date());
+
+    /******************** FULLSCREEN / BIG TEXT ********************/
+    $('#toggleFull').addEventListener('click', async ()=>{
+      if (!document.fullscreenElement) { await document.documentElement.requestFullscreen().catch(()=>{}); }
+      else { await document.exitFullscreen().catch(()=>{}); }
+    });
+    let big = false;
+    $('#bigText').addEventListener('click', ()=>{
+      big = !big;
+      document.documentElement.style.setProperty('--radius', big ? '28px' : '22px');
+      document.body.style.fontSize = big ? '18px' : '16px';
+    });
+
+    /******************** CLOCK ********************/
+    function updateClock(){
+      const now = new Date();
+      const time = now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+      const date = now.toLocaleDateString([], { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+      $('#clockTime').textContent = time;
+      $('#clockDate').textContent = date;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    /******************** TIMER ********************/
+    const timerDisplay = $('#timerDisplay');
+    const minInput = $('#minInput');
+    const secInput = $('#secInput');
+    const modeSel = $('#timerMode');
+    const beep = $('#beep');
+    const beepToggle = $('#beepToggle');
+
+    let timerId = null; let remaining = 0; let running = false; let mode = modeSel.value;
+
+    function fmt(sec){ const m = Math.floor(sec/60), s = Math.floor(sec%60); return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+
+    function setFromInputs(){
+      const m = Math.max(0, Number(minInput.value||0));
+      const s = Math.max(0, Math.min(59, Number(secInput.value||0)));
+      remaining = m*60 + s;
+      timerDisplay.textContent = fmt(mode==='down' ? remaining : 0);
+    }
+    setFromInputs();
+
+    modeSel.addEventListener('change', ()=>{ mode = modeSel.value; setFromInputs(); });
+
+    function startTimer(){
+      if (running) return; running = true;
+      let t0 = Date.now();
+      let elapsedUp = 0;
+      timerId = setInterval(()=>{
+        const t = Date.now();
+        const dt = Math.round((t - t0)/1000); // coarse seconds
+        if (mode==='down'){
+          const val = remaining - dt;
+          timerDisplay.textContent = fmt(Math.max(0, val));
+          if (val <= 0){ stopTimer(); timerDisplay.textContent = '00:00'; if (beepToggle.checked) beep.play().catch(()=>{}); }
+        } else {
+          const val = elapsedUp + dt;
+          timerDisplay.textContent = fmt(val);
+        }
+      }, 250);
+    }
+
+    function stopTimer(){ running = false; clearInterval(timerId); timerId = null; }
+
+    $('#startTimer').addEventListener('click', ()=>{ setFromInputs(); startTimer(); });
+    $('#pauseTimer').addEventListener('click', ()=> stopTimer());
+    $('#resetTimer').addEventListener('click', ()=>{ stopTimer(); setFromInputs(); });
+
+    /******************** NAME PICKER ********************/
+    const nameText = $('#nameText');
+    const remainingList = $('#remainingList');
+    const calledList = $('#calledList');
+    const pickResult = $('#pickResult');
+    const classLabel = $('#classLabel');
+    const fileInput = $('#fileInput');
+
+    let state = storage.read('pickerState', { label:'', pool:[], called:[], history:[] });
+    function savePicker(){ storage.write('pickerState', state); renderPicker(); }
+
+    function renderPicker(){
+      classLabel.value = state.label || '';
+      nameText.value = state.pool.concat(state.called).join('\n');
+      remainingList.innerHTML = state.pool.map(n=>`<div>${n}</div>`).join('') || '<em>None</em>';
+      calledList.innerHTML = state.called.map(n=>`<div>${n}</div>`).join('') || '<em>None</em>';
+    }
+
+    function setNamesFromTextarea(){
+      const lines = nameText.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      const calledSet = new Set(state.called);
+      // Keep previously called flagged as called if still in list
+      const newPool = lines.filter(n => !calledSet.has(n));
+      // Remove called entries that no longer exist
+      state.called = state.called.filter(n => lines.includes(n));
+      state.pool = newPool;
+    }
+
+    $('#saveNames').addEventListener('click', ()=>{
+      state.label = classLabel.value.trim();
+      setNamesFromTextarea();
+      state.history = [];
+      savePicker();
+    });
+
+    $('#resetRound').addEventListener('click', ()=>{
+      // Move called back into pool
+      state.pool = shuffle([...state.pool, ...state.called]);
+      state.called = [];
+      state.history = [];
+      savePicker();
+      pickResult.textContent = '—';
+    });
+
+    $('#clearAll').addEventListener('click', ()=>{
+      if (!confirm('Clear names and history?')) return;
+      state = { label:'', pool:[], called:[], history:[] };
+      savePicker();
+      pickResult.textContent = '—';
+    });
+
+    fileInput.addEventListener('change', (e)=>{
+      const file = e.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        nameText.value = String(reader.result).split(/,|\r?\n/).map(s=>s.trim()).filter(Boolean).join('\n');
+      };
+      reader.readAsText(file);
+    });
+
+    function shuffle(arr){
+      for (let i = arr.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+      return arr;
+    }
+
+    function pick(n){
+      setNamesFromTextarea();
+      if (state.pool.length === 0){ pickResult.textContent = 'Everyone has been called!'; return; }
+      const picks = [];
+      for (let i=0; i<n && state.pool.length>0; i++){
+        const idx = Math.floor(Math.random()*state.pool.length);
+        const [name] = state.pool.splice(idx,1);
+        state.called.push(name);
+        picks.push(name);
+      }
+      state.history.push(picks); // allow undo group
+      savePicker();
+      pickResult.textContent = picks.join(' · ');
+    }
+
+    $$("button[data-pick]").forEach(btn=> btn.addEventListener('click', ()=> pick(Number(btn.dataset.pick))));
+    $('#undoPick').addEventListener('click', ()=>{
+      const last = state.history.pop();
+      if (!last){ pickResult.textContent = '—'; return; }
+      // Move last picks back to pool
+      last.forEach(name=>{
+        const i = state.called.indexOf(name);
+        if (i>-1) state.called.splice(i,1);
+        state.pool.push(name);
+      });
+      savePicker();
+      pickResult.textContent = '—';
+    });
+
+    renderPicker();
+
+    /******************** SCHEDULE ********************/
+    const scheduleTableBody = $('#scheduleTable tbody');
+    const schedulePreview = $('#schedulePreview');
+    const daySelect = $('#daySelect');
+    const schedSize = $('#schedSize');
+
+    let schedules = storage.read('schedules', {
+      Monday:   [["8:00–8:15","Morning Work"],["8:15–9:00","ELA"],["9:00–9:15","Break"],["9:15–10:00","Math"]],
+      Tuesday:  [],
+      Wednesday:[],
+      Thursday: [],
+      Friday:   []
+    });
+
+    function rowHTML(time='', activity=''){
+      return `<tr>
+        <td><input class="input" value="${time}" placeholder="8:00–8:20"/></td>
+        <td><input class="input" value="${activity}" placeholder="Subject / Activity" style="width:100%"/></td>
+        <td><button class="btn del">Delete</button></td>
+      </tr>`;
+    }
+
+    function loadDay(day){
+      scheduleTableBody.innerHTML = '';
+      (schedules[day]||[]).forEach(([t,a])=>{
+        const temp = document.createElement('tbody');
+        temp.innerHTML = rowHTML(t,a);
+        scheduleTableBody.appendChild(temp.firstElementChild);
+      });
+      updatePreview();
+    }
+
+    function updatePreview(){
+      const rows = $$('#scheduleTable tbody tr');
+      const items = rows.map(tr=>{
+        const t = $('td:nth-child(1) input', tr).value.trim();
+        const a = $('td:nth-child(2) input', tr).value.trim();
+        return [t,a];
+      }).filter(([t,a])=> t||a);
+      schedulePreview.style.fontSize = `${schedSize.value}px`;
+      schedulePreview.innerHTML = items.length
+        ? items.map(([t,a])=> `<div><strong>${t||''}</strong> — ${a||''}</div>`).join('')
+        : '<em>No items yet. Add rows on the left.</em>';
+    }
+
+    $('#addRow').addEventListener('click', ()=>{
+      const temp = document.createElement('tbody'); temp.innerHTML = rowHTML();
+      scheduleTableBody.appendChild(temp.firstElementChild);
+      updatePreview();
+    });
+
+    scheduleTableBody.addEventListener('input', updatePreview);
+    scheduleTableBody.addEventListener('click', (e)=>{
+      if (e.target.classList.contains('del')){ e.target.closest('tr').remove(); updatePreview(); }
+    });
+
+    $('#saveSchedule').addEventListener('click', ()=>{
+      const day = daySelect.value;
+      const rows = $$('#scheduleTable tbody tr').map(tr=>{
+        const t = $('td:nth-child(1) input', tr).value.trim();
+        const a = $('td:nth-child(2) input', tr).value.trim();
+        return [t,a];
+      }).filter(([t,a])=> t||a);
+      schedules[day] = rows;
+      storage.write('schedules', schedules);
+      updatePreview();
+    });
+
+    $('#loadToday').addEventListener('click', ()=>{
+      const name = todayName();
+      const idx = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(name);
+      if (idx>=0){
+        const map = {0:'Monday',1:'Monday',2:'Tuesday',3:'Wednesday',4:'Thursday',5:'Friday',6:'Friday'}; // weekend -> nearest school day
+        daySelect.value = map[idx];
+        loadDay(daySelect.value);
+      }
+    });
+
+    daySelect.addEventListener('change', ()=> loadDay(daySelect.value));
+    schedSize.addEventListener('input', updatePreview);
+    loadDay(daySelect.value);
+
+    /******************** VIDEO ********************/
+    const ytFrame = $('#ytFrame');
+    function parseYouTubeId(url){
+      try{
+        const u = new URL(url);
+        if (u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+        if (u.searchParams.get('v')) return u.searchParams.get('v');
+        // /embed/{id}
+        const parts = u.pathname.split('/');
+        const i = parts.indexOf('embed');
+        if (i>-1 && parts[i+1]) return parts[i+1];
+      }catch{}
+      // fallback, maybe user just pasted ID
+      return url.trim();
+    }
+
+    function loadVideo(url){
+      const id = parseYouTubeId(url);
+      if (!id) return;
+      ytFrame.src = `https://www.youtube.com/embed/${id}`;
+      storage.write('yt', { url });
+    }
+
+    $('#loadVideo').addEventListener('click', ()=> loadVideo($('#ytUrl').value));
+    const ytSaved = storage.read('yt', null); if (ytSaved?.url){ $('#ytUrl').value = ytSaved.url; loadVideo(ytSaved.url); }
+
+    /******************** ACCENT IMAGES ********************/
+    const accentContainer = $('#accent-container');
+    const accentGrid = $('#accentGrid');
+    const accentOpacity = $('#accentOpacity');
+
+    const defaultAccents = [
+      { url:'', pos:'top-left', size: 260, rotate: -10 },
+      { url:'', pos:'top-right', size: 220, rotate: 8  },
+      { url:'', pos:'bottom-left', size: 260, rotate: 5 },
+      { url:'', pos:'bottom-right', size: 220, rotate: -6 }
+    ];
+
+    let accents = storage.read('accents', defaultAccents);
+
+    function posToStyle(pos){
+      const s = {position:'fixed'};
+      if (pos.includes('top')) s.top = '14px';
+      if (pos.includes('bottom')) s.bottom = '14px';
+      if (pos.includes('left')) s.left = '14px';
+      if (pos.includes('right')) s.right = '14px';
+      if (pos==='center') { s.top='50%'; s.left='50%'; s.transform='translate(-50%,-50%)'; }
+      return s;
+    }
+
+    function renderAccents(){
+      accentContainer.innerHTML='';
+      document.documentElement.style.setProperty('--accent-opacity', accentOpacity.value);
+      accents.forEach((a, i)=>{
+        if (!a.url) return;
+        const div = document.createElement('div');
+        div.className = 'accent';
+        const st = posToStyle(a.pos);
+        Object.assign(div.style, st, { width: a.size+'px', transform: (st.transform? st.transform+ ' ' : '') + `rotate(${a.rotate||0}deg)` });
+        div.innerHTML = `<img src="${a.url}" alt="accent ${i}">`;
+        accentContainer.appendChild(div);
+      });
+      // Build editor
+      accentGrid.innerHTML = accents.map((a, i)=>`
+        <div class="accent-slot" data-i="${i}">
+          <div style="display:grid; gap:6px;">
+            <input class="input url" placeholder="Image URL" value="${a.url||''}">
+            <div class="accent-pos">
+              <label>Pos
+                <select class="input pos">
+                  <option ${a.pos==='top-left'?'selected':''}>top-left</option>
+                  <option ${a.pos==='top-right'?'selected':''}>top-right</option>
+                  <option ${a.pos==='bottom-left'?'selected':''}>bottom-left</option>
+                  <option ${a.pos==='bottom-right'?'selected':''}>bottom-right</option>
+                  <option ${a.pos==='center'?'selected':''}>center</option>
+                </select>
+              </label>
+              <label>Size <input class="input size" type="number" min="60" max="900" value="${a.size||240}" style="width:90px;"></label>
+              <label>Rotate <input class="input rot" type="number" min="-45" max="45" value="${a.rotate||0}" style="width:90px;"></label>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    $('#addAccent').addEventListener('click', ()=>{ accents.push({ url:'', pos:'center', size:240, rotate:0 }); renderAccents(); });
+    $('#saveAccents').addEventListener('click', ()=>{
+      accents = $$('.accent-slot').map(slot=>({
+        url: $('.url', slot).value.trim(),
+        pos: $('.pos', slot).value,
+        size: Number($('.size', slot).value||240),
+        rotate: Number($('.rot', slot).value||0)
+      }));
+      storage.write('accents', accents);
+      renderAccents();
+    });
+    accentOpacity.addEventListener('input', ()=> renderAccents());
+    renderAccents();
+
+  </script>
+</body>
+</html>
